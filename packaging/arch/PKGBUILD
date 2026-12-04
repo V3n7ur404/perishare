@@ -1,0 +1,51 @@
+# Maintainer: V3n7ur404
+# Build local a partir do repositório git (estilo AUR -git).
+# Uso: cd packaging/arch && makepkg -si
+#
+# ATENÇÃO: duas dependências estão no AUR e o 'makepkg -si' NÃO as resolve
+# sozinho (ele só instala deps dos repositórios oficiais). Instale-as antes:
+#   yay -S python-pynput python-sounddevice
+# As demais (python-evdev, python-cryptography, tk) vêm dos repos oficiais.
+
+pkgname=perishare-git
+pkgver=r1
+pkgrel=1
+pkgdesc="Share a keyboard, mouse and audio between two computers on a local network"
+arch=('any')
+url="https://github.com/V3n7ur404/perishare"
+license=('MIT')
+depends=('python' 'python-pynput' 'python-sounddevice' 'python-cryptography'
+         'python-evdev' 'tk')
+makedepends=('git' 'python-build' 'python-installer' 'python-wheel' 'python-setuptools')
+provides=('perishare')
+conflicts=('perishare')
+source=("perishare::git+https://github.com/V3n7ur404/perishare.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd perishare
+  printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cd perishare
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd perishare
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 packaging/systemd/perishare-input-client.service \
+    "$pkgdir/usr/lib/systemd/user/perishare-input-client.service"
+  install -Dm644 packaging/systemd/perishare-audio-recv.service \
+    "$pkgdir/usr/lib/systemd/user/perishare-audio-recv.service"
+
+  # Backend evdev/uinput: regra udev (acesso a /dev/uinput) e carregamento do
+  # módulo. São caminhos do próprio pacote; o usuário ainda precisa entrar no
+  # grupo 'input' (sudo usermod -aG input $USER) — o pacote não altera grupos.
+  install -Dm644 packaging/linux/99-perishare-uinput.rules \
+    "$pkgdir/usr/lib/udev/rules.d/99-perishare-uinput.rules"
+  install -Dm644 packaging/linux/perishare-uinput.conf \
+    "$pkgdir/usr/lib/modules-load.d/perishare-uinput.conf"
+}
